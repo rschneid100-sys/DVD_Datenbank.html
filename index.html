@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>DVD Katalog ⭐ All-in-One (Restore + Multi-Tags)</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="styles.css">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="apple-touch-icon" href="icon-192.svg">
+</head>
+<body>
+  <header>
+    <h1 id="t-app-title">DVD Katalog ⭐ All-in-One</h1>
+    <select id="profileSelect" title="Profil">
+      <option value="default">Standard</option>
+    </select>
+    <button id="newProfileBtn" class="secondary">+ Profil</button>
+    <button id="addBtn" class="primary" data-i18n="btn_new">Neue DVD</button>
+    <input id="search" placeholder="Suche..." />
+    <select id="sortSelect" title="Sortieren">
+      <option value="fav_desc">Favoriten zuerst</option>
+      <option value="title_asc">Titel A–Z</option>
+      <option value="title_desc">Titel Z–A</option>
+      <option value="year_desc">Jahr neu → alt</option>
+      <option value="year_asc">Jahr alt → neu</option>
+      <option value="rating_desc">Bewertung hoch → niedrig</option>
+      <option value="rating_asc">Bewertung niedrig → hoch</option>
+    </select>
+    <button id="toggleDark">🌙</button>
+    <button id="exportCSV">CSV</button>
+    <button id="exportPDF">PDF</button>
+    <button id="exportJSON">Cloud</button>
+    <button id="btnImportJSON">Import JSON</button>
+    <input type="file" id="importCSV" accept=".csv" hidden>
+    <input type="file" id="importJSON" accept=".json" hidden>
+    <select id="langSelect" title="Language">
+      <option value="de">DE</option>
+      <option value="en">EN</option>
+    </select>
+  </header>
+
+  <main>
+    <section id="formSection" class="card hidden">
+      <h2 id="t-form-title">DVD erfassen</h2>
+      <form id="dvdForm">
+        <div class="row">
+          <label class="grow"><span data-i18n="lbl_title">Titel</span><input name="title" required></label>
+          <button type="button" id="loadAPI" class="secondary" data-i18n="btn_load">Daten laden (OMDb)</button>
+          <button type="button" id="scanBtn" class="secondary" data-i18n="btn_scan">Scannen</button>
+        </div>
+        <div class="row">
+          <label><input type="checkbox" name="favorite"> <span data-i18n="lbl_fav">Favorit</span></label>
+          <label class="grow"><span data-i18n="lbl_tags">Tags (Komma-getrennt)</span><input name="tags" placeholder="z. B. Action, Klassiker"></label>
+        </div>
+        <label><span data-i18n="lbl_genre">Genre</span><input name="genre"></label>
+        <label><span data-i18n="lbl_year">Erscheinungs-Jahr</span><input name="year" type="number" min="1888" max="2100"></label>
+        <label><span data-i18n="lbl_actors">Hauptdarsteller</span><input name="actors"></label>
+        <label><span data-i18n="lbl_music">Musik komponiert von</span><input name="music"></label>
+        <label><span data-i18n="lbl_length">Filmlänge (Min)</span><input name="length" type="number" min="1"></label>
+        <label><span data-i18n="lbl_location">Drehort</span><input name="location"></label>
+        <label><span data-i18n="lbl_shelf">Regal-Nr.</span><input name="shelf"></label>
+        <label><span data-i18n="lbl_rating">Bewertung (1–5)</span><input name="rating" type="number" min="1" max="5"></label>
+        <label><span data-i18n="lbl_notes">Notizen</span><textarea name="notes" rows="3"></textarea></label>
+        <label><span data-i18n="lbl_cover">Cover-Foto</span>
+          <input name="cover" type="file" accept="image/*" capture="environment">
+        </label>
+        <div class="form-actions">
+          <button type="submit" class="primary" data-i18n="btn_save">Speichern</button>
+          <button type="button" id="cancelBtn" data-i18n="btn_cancel">Abbrechen</button>
+        </div>
+      </form>
+      <p class="hint" id="t-hint">„Scannen“ nutzt die Kamera. EAN → automatische Titelsuche; dann OMDb-Daten laden. Fallback: QuaggaJS, wenn BarcodeDetector nicht verfügbar ist. Cover-Foto öffnet direkt die Kamera.</p>
+    </section>
+
+    <section id="listSection" class="card">
+      <h2><span data-i18n="title_list">Meine DVDs</span> <span id="count">(0)</span></h2>
+      <div id="filters">
+        <select id="filterYear"><option value="">Alle Jahre</option></select>
+        <select id="filterGenre"><option value="">Alle Genres</option></select>
+        <div class="tagFilterRow">
+          <span class="hint">Tags:</span>
+          <div id="tagChips" class="chipRow"></div>
+          <select id="tagMode">
+            <option value="OR">OR</option>
+            <option value="AND">AND</option>
+          </select>
+        </div>
+        <label><input type="checkbox" id="filterFav"> <span data-i18n="lbl_fav_only">nur Favoriten</span></label>
+        <button id="clearFilters" data-i18n="btn_clear">Filter zurücksetzen</button>
+      </div>
+      <table id="dvdTable">
+        <thead>
+          <tr>
+            <th data-i18n="th_cover">Cover</th>
+            <th data-i18n="th_title">Titel</th>
+            <th data-i18n="th_genre">Genre</th>
+            <th data-i18n="th_year">Jahr</th>
+            <th data-i18n="th_actors">Hauptdarsteller</th>
+            <th data-i18n="th_music">Musik</th>
+            <th data-i18n="th_length">Länge</th>
+            <th data-i18n="th_location">Drehort</th>
+            <th data-i18n="th_shelf">Regal</th>
+            <th data-i18n="th_rating">Bewertung</th>
+            <th>★</th>
+            <th data-i18n="th_tags">Tags</th>
+            <th data-i18n="th_notes">Notizen</th>
+            <th data-i18n="th_action">Aktion</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </section>
+  </main>
+
+  <!-- Scan Modal -->
+  <dialog id="scanDialog">
+    <h3 data-i18n="dlg_scan_title">Code scannen</h3>
+    <video id="scanVideo" autoplay playsinline></video>
+    <div class="form-actions">
+      <button id="startScan" class="primary" data-i18n="btn_start">Start</button>
+      <button id="stopScan" data-i18n="btn_stop">Stop</button>
+      <button id="closeScan" data-i18n="btn_close">Schließen</button>
+    </div>
+    <p class="hint" data-i18n="dlg_scan_hint">Gute Beleuchtung & Kamera auf den Strichcode/QR richten.</p>
+    <p class="hint"><small>Fallback lädt ggf. QuaggaJS von einem CDN (Internet nötig).</small></p>
+  </dialog>
+
+  <template id="rowTpl">
+    <tr>
+      <td class="coverCell"><img class="coverImg" /></td>
+      <td class="titleCell"></td>
+      <td class="genreCell"></td>
+      <td class="yearCell"></td>
+      <td class="actorsCell"></td>
+      <td class="musicCell"></td>
+      <td class="lengthCell"></td>
+      <td class="locationCell"></td>
+      <td class="shelfCell"></td>
+      <td class="ratingCell"></td>
+      <td class="favCell"></td>
+      <td class="tagsCell"></td>
+      <td class="notesCell"></td>
+      <td class="actionsCell">
+        <button class="favToggleBtn" title="Favorit">★</button>
+        <button class="editBtn" data-i18n="btn_edit">Edit</button>
+        <button class="delBtn" data-i18n="btn_delete">Löschen</button>
+      </td>
+    </tr>
+  </template>
+
+  <script id="quaggaScript" defer data-src="https://cdn.jsdelivr.net/npm/@ericblade/quagga2@1.2.6/dist/quagga.min.js"></script>
+
+  <script src="app.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('service-worker.js').catch(()=>{/*sw failed*/});
+    }
+  </script>
+</body>
+</html>
